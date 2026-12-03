@@ -13,15 +13,46 @@ import (
 
 func (a *App) ProjectCommand(args []string) error {
 	if len(args) == 0 {
-		return errors.New("adc project add|list|rm|knowledge|relate")
+		return errors.New("adc project add|list|rm|knowledge|relate|unrelate")
 	}
 	if args[0] == "list" {
 		c, e := a.shared().Load()
 		if e != nil {
 			return e
 		}
-		b, _ := json.MarshalIndent(c.Projects, "", "  ")
-		fmt.Println(string(b))
+		c, e = shared.ProjectRelations(c)
+		if e != nil {
+			return e
+		}
+		if len(args) == 2 && args[1] == "--json" {
+			b, err := json.MarshalIndent(c.Projects, "", "  ")
+			if err != nil {
+				return err
+			}
+			fmt.Println(string(b))
+			return nil
+		}
+		if len(args) != 1 {
+			return errors.New("adc project list [--json]")
+		}
+		fmt.Println("Workspace:", c.Name)
+		rows := [][]string{}
+		for _, p := range c.Projects {
+			mode := "rw"
+			if p.ReadOnly {
+				mode = "ro"
+			}
+			related := strings.Join(p.Related, ", ")
+			if related == "" {
+				related = "—"
+			}
+			rows = append(rows, []string{p.ID, p.RuntimePath, mode, related})
+		}
+		if e = shared.WriteTable(os.Stdout, []string{"Проект", "Путь в runtime", "Маунт", "Связан с"}, rows); e != nil {
+			return e
+		}
+		fmt.Println("\nro/rw — настройки маунта; применить изменение маунтов: adc workspace start.")
+		fmt.Println("Связи добавляют соседние каталоги в запуск агента; все маунты контейнера остаются общими.")
 		return nil
 	}
 	if e := a.shared().RequireHost(); e != nil {
@@ -127,11 +158,13 @@ func (a *App) ProjectCommand(args []string) error {
 			kept := []shared.Project{}
 			for _, v := range c.Projects {
 				if v.ID != p.ID {
+					related := []string{}
 					for _, r := range v.Related {
-						if r == p.ID {
-							return errors.New("сначала удалите связь с " + v.ID + " в workspace.json")
+						if r != p.ID {
+							related = append(related, r)
 						}
 					}
+					v.Related = related
 					kept = append(kept, v)
 				}
 			}
@@ -177,30 +210,8 @@ func (a *App) ProjectCommand(args []string) error {
 				}
 			}
 			return a.shared().Save(c)
-		case "relate":
-			if len(args) != 3 {
-				return errors.New("adc project relate <id> <other-id>")
-			}
-			p, e := a.shared().Project(c, args[1])
-			if e != nil {
-				return e
-			}
-			q, e := a.shared().Project(c, args[2])
-			if e != nil {
-				return e
-			}
-			for i := range c.Projects {
-				if c.Projects[i].ID == p.ID && !shared.Contains(c.Projects[i].Related, q.ID) {
-					c.Projects[i].Related = append(c.Projects[i].Related, q.ID)
-				}
-			}
-			if e = a.shared().Save(c); e != nil {
-				return e
-			}
-			fmt.Printf("Связь сохранена: %s → %s; adc workspace map обновит карту для агентов\n", p.ID, q.ID)
-			return nil
 		default:
-			return errors.New("adc project add|list|rm|knowledge|relate")
+			return errors.New("adc project add|list|rm|knowledge|relate|unrelate")
 		}
 		return nil
 	})

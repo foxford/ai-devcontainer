@@ -253,9 +253,19 @@ func TestDockerWorkspace(t *testing.T) {
 		t.Fatal("capability from app-a leaked into app-b")
 	}
 	assertContains(read(filepath.Join(tmp, "app-a", "AGENTS.md")), "Keep project rules")
-	assertContains(adc("project", "relate", "app-b", "app-a"), "Связь сохранена: app-b → app-a")
+	assertContains(adc("project", "relate", "app-b", "app-a"), "Связь сохранена: app-b ↔ app-a")
 	assertContains(adc("workspace", "map"), "Карта проектов и знаний обновлена")
 	assertContains(execNode("cat", "/workspace/AGENTS.workspace.md"), "Связи: app-a")
+	assertContains(execNode("cat", "/workspace/AGENTS.workspace.md"), "Связи: app-b")
+	assertContains(run(filepath.Join(tmp, "app-a"), "", cli, "project", "relate", "app-b"), "настройки уже соответствовали запросу")
+	assertContains(adc("project", "list", "--json"), `"related"`)
+	assertContains(docker("exec", "--user", "node", "--workdir", filepath.Join(tmp, "app-a"), container, "adc", "project", "unrelate", "app-b"), "Связь удалена: app-a ↔ app-b")
+	if strings.Contains(adc("project", "list", "--json"), `"related"`) {
+		t.Fatal("unrelate retained one side")
+	}
+	// Unrelate changes agent launch roots; registered mounts stay available.
+	execNode("test", "-f", filepath.Join(tmp, "app-b", "AGENTS.md"))
+	adc("project", "relate", "app-a", "app-b")
 	// Existing registrations can change team capabilities from either side;
 	// the command applies delivery immediately and leaves the neighbor intact.
 	projectB := filepath.Join(tmp, "app-b")

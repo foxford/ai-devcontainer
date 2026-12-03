@@ -11,6 +11,11 @@ import (
 )
 
 func (a *App) WriteMap(c shared.Config) error {
+	var err error
+	c, err = shared.ProjectRelations(c)
+	if err != nil {
+		return err
+	}
 	if e := os.MkdirAll("/workspace/projects", 0755); e != nil {
 		return e
 	}
@@ -83,6 +88,10 @@ func (a *App) Sync(args []string) error {
 			return err
 		}
 		c, e := a.shared().Load()
+		if e != nil {
+			return e
+		}
+		c, e = shared.ProjectRelations(c)
 		if e != nil {
 			return e
 		}
@@ -189,6 +198,18 @@ func (a *App) SyncProject(p shared.Project) error {
 	b.WriteString(shared.Marker)
 	b.Write(core)
 	fmt.Fprintf(&b, "\n## Этот checkout\n\nProject: `%s`. Path: `%s`. MCP namespace: `%s-`.\n\nПрочитай `/workspace/AGENTS.workspace.md`, чтобы видеть остальные проекты и источники знаний. Проектные скиллы перечислены в AGENTS.skills.md; читай соответствующий SKILL.md по ссылке в этом индексе.\n", p.ID, root, namespace)
+	var neighbours []shared.Project
+	if len(p.Related) > 0 {
+		c, err := a.shared().Load()
+		if err != nil {
+			return err
+		}
+		neighbours, err = shared.RelatedProjects(c, p.ID)
+		if err != nil {
+			return err
+		}
+	}
+	b.WriteString(relatedProjectInstructions(neighbours))
 	target := filepath.Join(root, "AGENTS.platform.md")
 	if _, err := os.Lstat(target); err == nil {
 		documents, err := a.documents(capabilities)

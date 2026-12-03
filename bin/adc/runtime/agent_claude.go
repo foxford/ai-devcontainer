@@ -85,7 +85,7 @@ func (claudeDriver) Launch(root string, args []string, administrative bool) ([]s
 		return nil, nil, err
 	}
 	if exists && !private.Owned {
-		args = append(args, "--mcp-config", filepath.Join(root, shared.ProjectStateDir, "claude-mcp.json"))
+		args = appendAgentOptions(args, []string{"--mcp-config", filepath.Join(root, shared.ProjectStateDir, "claude-mcp.json")})
 	}
 	return args, nil, nil
 }

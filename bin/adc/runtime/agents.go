@@ -20,7 +20,7 @@ func (a *App) Agent(args []string) error {
 	if driver == nil {
 		return errors.New("неподдерживаемый agent adapter")
 	}
-	real := filepath.Join("/opt/ai-tools/bin", name)
+	real := filepath.Join(toolsHome(), "bin", name)
 	if _, err := os.Stat(real); err != nil {
 		return err
 	}
@@ -49,6 +49,13 @@ func (a *App) Agent(args []string) error {
 			argv, overrides, err = driver.Launch(root, argv, administrative)
 			if err != nil {
 				return err
+			}
+			if !administrative {
+				projects, err := a.relatedAgentProjects(root)
+				if err != nil {
+					return err
+				}
+				argv = relatedAgentArguments(driver, argv, projects)
 			}
 			for key, value := range overrides {
 				previous, existed := os.LookupEnv(key)

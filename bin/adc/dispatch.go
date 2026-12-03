@@ -46,6 +46,39 @@ func dispatch(args []string) error {
 		}
 		return h.Workspace(args[1:])
 	case "project":
+		if len(args) >= 2 && (args[1] == "relate" || args[1] == "unrelate") {
+			p, q, changed, err := ctx.ChangeProjectRelation(wd, args[2:], args[1] == "unrelate")
+			if err != nil {
+				return err
+			}
+			state := "Связь сохранена"
+			if args[1] == "unrelate" {
+				state = "Связь удалена"
+			}
+			if !changed {
+				state += " (настройки уже соответствовали запросу)"
+			}
+			fmt.Printf("%s: %s ↔ %s\n", state, p.ID, q.ID)
+			fmt.Printf("Файлы: /workspace/projects/%s · /workspace/projects/%s\n", p.ID, q.ID)
+			if ctx.Runtime {
+				err = ctx.Locked(func() error {
+					c, err := ctx.Load()
+					if err != nil {
+						return err
+					}
+					return r.WriteMap(c)
+				})
+				if err == nil {
+					fmt.Println("Карта обновлена; откройте новую сессию агента, чтобы применить набор каталогов.")
+				}
+			} else {
+				err = h.RefreshProjectMap(os.Stdout)
+			}
+			if err != nil {
+				return fmt.Errorf("настройки связи сохранены; карта не обновлена: %w; повторите adc workspace map после запуска workspace", err)
+			}
+			return nil
+		}
 		if len(args) >= 3 && args[1] == "capability" {
 			if args[2] == "list" {
 				return ctx.WriteCapabilities(wd, os.Stdout, shared.ColorEnabled(os.Stdout))
@@ -79,7 +112,15 @@ func dispatch(args []string) error {
 			}
 			return nil
 		}
-		return h.ProjectCommand(args[1:])
+		if err := h.ProjectCommand(args[1:]); err != nil {
+			return err
+		}
+		if len(args) >= 2 && args[1] == "rm" {
+			if err := h.RefreshProjectMap(os.Stdout); err != nil {
+				return fmt.Errorf("регистрация и связи удалены; карта не обновлена: %w; повторите adc workspace map после запуска workspace", err)
+			}
+		}
+		return nil
 	case "sync":
 		if ctx.Runtime {
 			return r.Sync(args[1:])

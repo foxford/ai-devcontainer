@@ -166,7 +166,15 @@ func commandTree() *cobra.Command {
 		sort.Strings(result)
 		return result, cobra.ShellCompDirectiveNoFileComp
 	})
-	leaf(project, "list", "Показать реестр проектов", cobra.NoArgs, "project", "list")
+	list := leaf(project, "list", "Показать проекты, маунты и взаимные связи", cobra.NoArgs, "project", "list")
+	listJSON := list.Flags().Bool("json", false, "Вывести массив регистраций и взаимные связи в JSON")
+	list.RunE = func(c *cobra.Command, args []string) error {
+		argv := []string{"project", "list"}
+		if *listJSON {
+			argv = append(argv, "--json")
+		}
+		return dispatch(argv)
+	}
 	capability := &cobra.Command{Use: "capability", Short: "Каталог и возможности текущего проекта", Args: cobra.NoArgs, RunE: func(c *cobra.Command, args []string) error {
 		return dispatch([]string{"project", "capability", "list"})
 	}}
@@ -199,7 +207,30 @@ func commandTree() *cobra.Command {
 	}
 	leaf(project, "rm <id>", "Отключить проект, сохранив его файлы", cobra.ExactArgs(1), "project", "rm")
 	leaf(project, "knowledge <id|global> <path> <origin>", "Зарегистрировать источник знаний", cobra.ExactArgs(3), "project", "knowledge")
-	leaf(project, "relate <id> <other-id>", "Добавить связь между проектами", cobra.ExactArgs(2), "project", "relate")
+	for _, action := range []string{"relate", "unrelate"} {
+		help := "Связать текущий или указанный проект с соседом для запуска агента"
+		if action == "unrelate" {
+			help = "Удалить взаимную связь для следующих сессий агента"
+		}
+		command := leaf(project, action+" [id] <other-id>", help, cobra.RangeArgs(1, 2), "project", action)
+		command.ValidArgsFunction = func(_ *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			a, err := shared.New()
+			if err != nil {
+				return nil, cobra.ShellCompDirectiveError
+			}
+			config, err := a.Load()
+			if err != nil {
+				return nil, cobra.ShellCompDirectiveError
+			}
+			result := []string{}
+			for _, p := range config.Projects {
+				if strings.HasPrefix(p.ID, prefix) && !shared.Contains(args, p.ID) {
+					result = append(result, p.ID)
+				}
+			}
+			return result, cobra.ShellCompDirectiveNoFileComp
+		}
+	}
 	sync := leaf(root, "sync [project|path]", "Обновить инструкции, skills и MCP", cobra.MaximumNArgs(1), "sync")
 	sync.Hidden = true // Existing setup hooks still invoke this internal delivery step.
 	all := sync.Flags().Bool("all", false, "Синхронизировать все подключённые проекты")
@@ -283,7 +314,7 @@ func configureCommandSide(root *cobra.Command, runtime bool) {
 	for _, command := range root.Commands() {
 		if command.Name() == "project" {
 			for _, child := range command.Commands() {
-				if child.Name() != "list" && child.Name() != "capability" {
+				if child.Name() != "list" && child.Name() != "capability" && child.Name() != "relate" && child.Name() != "unrelate" {
 					command.RemoveCommand(child)
 				}
 			}
