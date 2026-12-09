@@ -1,25 +1,25 @@
 {
-  "version": "v1.4.223",
+  "version": "v1.4.300",
   "assets": {
     "linux/amd64": {
-      "url": "https://github.com/stablyai/orca/releases/download/v1.4.223/orca-linux.AppImage",
-      "sha256": "0e18acfe5c07ed193aff603fb636ba1fc59078112039a779a5443a8d53483d4b"
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.300/orca-linux.AppImage",
+      "sha256": "a723be834a8aa63814d2bb1e14526f783dc3e0ccbb26e469d6ee031e4a867ef1"
     },
     "linux/arm64": {
-      "url": "https://github.com/stablyai/orca/releases/download/v1.4.223/orca-linux-arm64.AppImage",
-      "sha256": "da7fd2e5dcd37f2582480edcfa0a4b7482d7c555df598bebaecd2785d4cb0f40"
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.300/orca-linux-arm64.AppImage",
+      "sha256": "eb05b0c99b1a28dcb0bcaa1015a295dd57a642acbfd682253a1c65cd5ade96e4"
     },
     "darwin/amd64": {
-      "url": "https://github.com/stablyai/orca/releases/download/v1.4.223/Orca-1.4.223-mac.zip",
-      "sha256": "adf6c1d652d2a950a434e770ad9f2ced47bb3a32cb37eab82a938f479d585131"
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.300/Orca-1.4.300-mac.zip",
+      "sha256": "1eb91ca8c50b573edef8125200225008941a41e389d6cc33caa89cbc6896195c"
     },
     "darwin/arm64": {
-      "url": "https://github.com/stablyai/orca/releases/download/v1.4.223/Orca-1.4.223-arm64-mac.zip",
-      "sha256": "ee88c03049c9b763c9fc2994117710efccea539d816ed8dc98bedc7463fdaa46"
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.300/Orca-1.4.300-arm64-mac.zip",
+      "sha256": "e84b22b6505b60b6fcb6373c5ee6ecac3f9f975adabeb739774b1e993147e547"
     },
     "windows/amd64": {
-      "url": "https://github.com/stablyai/orca/releases/download/v1.4.223/orca-windows-setup.exe",
-      "sha256": "45c6a1bc8ea4144e106974d006a0f591b600d02eb1b9195842471be79ad35bdb"
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.300/orca-windows-setup.exe",
+      "sha256": "2a510f7887f3759c974dc46660027d15e577349d135efac3b494b51298c1c644"
     }
   }
 }
