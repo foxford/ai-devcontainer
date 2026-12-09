@@ -2,8 +2,6 @@ package host
 
 import (
 	"archive/zip"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,46 +26,6 @@ type OrcaLock struct {
 	Assets  map[string]Artifact `json:"assets"`
 }
 
-func download(client *http.Client, asset Artifact, dest string) error {
-	if len(asset.SHA256) != 64 || !strings.HasPrefix(asset.URL, "https://") {
-		return errors.New("артефакт требует HTTPS и SHA-256")
-	}
-	if b, e := os.ReadFile(dest); e == nil {
-		h := sha256.Sum256(b)
-		if hex.EncodeToString(h[:]) == asset.SHA256 {
-			return nil
-		}
-	}
-	resp, e := client.Get(asset.URL)
-	if e != nil {
-		return e
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("download %s: HTTP %d", asset.URL, resp.StatusCode)
-	}
-	if e = os.MkdirAll(filepath.Dir(dest), 0755); e != nil {
-		return e
-	}
-	f, e := os.CreateTemp(filepath.Dir(dest), ".download-*")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(f.Name())
-	hash := sha256.New()
-	_, e = io.Copy(io.MultiWriter(f, hash), io.LimitReader(resp.Body, 2<<30))
-	ce := f.Close()
-	if e != nil {
-		return e
-	}
-	if ce != nil {
-		return ce
-	}
-	if hex.EncodeToString(hash.Sum(nil)) != asset.SHA256 {
-		return errors.New("SHA-256 не совпадает; артефакт не установлен")
-	}
-	return os.Rename(f.Name(), dest)
-}
 func (a *App) Install(noOrca, noShell bool, root *cobra.Command) error {
 	if e := a.shared().RequireHost(); e != nil {
 		return e
@@ -210,10 +168,11 @@ func (a *App) InstallOrca() error {
 	}
 	dir := filepath.Join(a.State, "orca", lock.Version)
 	dest := filepath.Join(dir, filepath.Base(asset.URL))
-	fmt.Println("Orca", lock.Version, "— загрузка и проверка SHA-256")
+	fmt.Println("Orca", lock.Version, "— подготовка пакета")
 	if e = download(&http.Client{Timeout: 15 * time.Minute}, asset, dest); e != nil {
 		return e
 	}
+	fmt.Println("Orca", lock.Version, "— установка")
 	switch runtime.GOOS {
 	case "linux":
 		if e = os.Chmod(dest, 0755); e != nil {
@@ -243,7 +202,11 @@ func (a *App) InstallOrca() error {
 			return e
 		}
 	}
-	return shared.AtomicWrite(filepath.Join(a.State, "orca-version"), []byte(lock.Version), 0644)
+	if e = shared.AtomicWrite(filepath.Join(a.State, "orca-version"), []byte(lock.Version), 0644); e != nil {
+		return e
+	}
+	fmt.Println("Orca", lock.Version, "— установка завершена")
+	return nil
 }
 func installOrcaLibraries(binary string) error {
 	cmd := exec.Command("ldd", binary)
