@@ -61,11 +61,12 @@ Thumbs.db
 /.ai-devcontainer/
 /AGENTS.platform.md
 /AGENTS.skills.md
-/.claude/skills/
-/.dsh/skills/
-/.mcp.json
 /.agents/mcp.local.json
 /.agents/mcp.secrets.env
+/.claude/skills/
+/.mcp.json
+/.codex/config.toml
+/.dsh/skills/
 /graphify-out/
 /.graphify-cache/
 /.graphify_cache/
