@@ -11,6 +11,20 @@ FROM node:24.18.0-bookworm-slim AS node-toolchain
 FROM debian:bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Переключаем apt на зеркало Яндекса. HTTP, а не HTTPS: ca-certificates
+# ещё не установлен, а целостность apt всё равно проверяет по SHA256.
+RUN set -eux; \
+    sed -i \
+      -e 's|http://deb.debian.org/debian-security|http://mirror.yandex.ru/debian-security|g' \
+      -e 's|http://deb.debian.org/debian|http://mirror.yandex.ru/debian|g' \
+      /etc/apt/sources.list.d/debian.sources; \
+    printf '%s\n' \
+      'Acquire::http::No-Cache "true";' \
+      'Acquire::http::Pipeline-Depth "0";' \
+      'Acquire::BrokenProxy "true";' \
+      > /etc/apt/apt.conf.d/99adc-fix
+
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       ca-certificates curl wget \
