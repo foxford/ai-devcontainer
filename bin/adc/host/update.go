@@ -1,11 +1,13 @@
 package host
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	shared "github.com/foxford/ai-devcontainer/bin/adc/internal"
 )
@@ -24,6 +26,7 @@ func (a *App) applyUpdate(install func() error) error {
 	if err := a.checkMigration(); err != nil {
 		return err
 	}
+	s := &startupSession{ctx: context.Background(), out: os.Stdout, stderr: os.Stderr, since: time.Now().UTC()}
 	var c shared.Config
 	state := ""
 	var prepared *preparedWorkspace
@@ -33,7 +36,7 @@ func (a *App) applyUpdate(install func() error) error {
 		if err != nil {
 			return err
 		}
-		if resumed, err := a.resumeReplacement(c, realDocker(), a.replacementWait(c)); resumed || err != nil {
+		if resumed, err := a.resumeReplacement(c, realDocker(), a.replacementWait(c, s)); resumed || err != nil {
 			return err
 		}
 		existing, err := realDocker().container(a.shared().Container(c))
@@ -53,14 +56,14 @@ func (a *App) applyUpdate(install func() error) error {
 		// before installation and before the replacement stops any agents.
 		if c.Name != "" {
 			var err error
-			prepared, err = a.prepareWorkspace(c, image)
+			prepared, err = a.prepareWorkspace(c, image, s)
 			if err != nil {
 				return err
 			}
 			prepared.Replace = true
 		}
 		return install()
-	}, func() error { return a.launchWorkspace(prepared, realDocker(), a.replacementWait(c)) })
+	}, func() error { return a.launchWorkspace(prepared, realDocker(), a.replacementWait(c, s)) })
 }
 
 func updateWorkspace(state string, prepare, restart func() error) error {

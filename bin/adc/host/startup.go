@@ -3,12 +3,9 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"os/signal"
 	"strings"
 	"time"
 
@@ -25,7 +22,7 @@ func dockerStartup(ctx context.Context, container string) (workspaceStartup, err
 	output := func(args ...string) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		return exec.CommandContext(ctx, "docker", args...).CombinedOutput()
+		return startupCommand(ctx, "docker", args...).CombinedOutput()
 	}
 	var state struct {
 		Status    string
@@ -36,7 +33,7 @@ func dockerStartup(ctx context.Context, container string) (workspaceStartup, err
 		if ctx.Err() != nil {
 			return workspaceStartup{}, ctx.Err()
 		}
-		return workspaceStartup{}, fmt.Errorf("состояние Docker: %w", err)
+		return workspaceStartup{}, fmt.Errorf("состояние Docker: %w: %s", err, data)
 	}
 	if err := json.Unmarshal(data, &state); err != nil {
 		return workspaceStartup{}, err
@@ -86,7 +83,7 @@ func waitWorkspace(ctx context.Context, poll func(context.Context) (workspaceSta
 			return fmt.Errorf("подготовка среды: %s", state.Progress.Stage)
 		}
 		if state.Status != "running" {
-			return fmt.Errorf("runtime %s; последний этап: %s; adc workspace logs", state.Status, state.Progress.Stage)
+			return fmt.Errorf("runtime %s; последний этап: %s", state.Status, state.Progress.Stage)
 		}
 		if state.Progress.State == "ready" {
 			return nil
@@ -105,35 +102,38 @@ func waitWorkspace(ctx context.Context, poll func(context.Context) (workspaceSta
 	}
 }
 
-// Ctrl+C ends the wait, but does not prove readiness. Container replacement
-// must retain its recovery journal and previous container until ready is seen.
-func (a *App) waitForWorkspaceReady(c shared.Config) (bool, error) {
+func (a *App) waitForWorkspaceReady(c shared.Config, s *startupSession) (bool, error) {
 	container := a.shared().Container(c)
-	fmt.Printf("Контейнер %s работает в фоне. Подготовка может занять несколько минут.\n", container)
-	fmt.Println("Команда вернёт консоль после подготовки. Ctrl+C прекращает только ожидание; контейнер продолжит работу.")
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
+	fmt.Fprintf(s.out, "Контейнер %s работает в фоне. Жду готовности среды.\n", container)
 	var state workspaceStartup
-	err := waitWorkspace(ctx, func(ctx context.Context) (workspaceStartup, error) {
+	var logErr error
+	err := waitWorkspace(s.ctx, func(ctx context.Context) (workspaceStartup, error) {
 		var err error
 		state, err = dockerStartup(ctx, container)
+		if ctx.Err() != nil {
+			return state, ctx.Err()
+		}
+		if state.StartedAt.After(s.since) {
+			s.since = state.StartedAt
+		}
+		if e := s.runtimeLogs(container); e != nil && ctx.Err() == nil {
+			if logErr == nil {
+				fmt.Fprintln(s.stderr, "Не удалось прочитать вывод контейнера:", e)
+			}
+			logErr = e
+		} else {
+			logErr = nil
+		}
 		return state, err
-	}, os.Stdout, time.Second, 15*time.Second)
-	if errors.Is(err, context.Canceled) {
-		fmt.Println("Ожидание прервано. Контейнер продолжает работу; состояние: adc workspace status; прогресс: adc workspace logs.")
-		return false, nil
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return false, errors.New("подготовка продолжается в фоне; adc workspace status покажет этап, adc workspace start повторно дождётся готовности")
-	}
+	}, s.out, time.Second, 15*time.Second)
 	if err != nil {
 		return false, err
 	}
-	fmt.Println("Готово. Workspace работает в фоне; консоль свободна.")
-	// Pairing is a convenience after readiness, not another startup gate.
-	pairingURL, _ := dockerPairing(ctx, container, state.StartedAt)
-	printWorkspacePairing(os.Stdout, c.Port, pairingURL)
+	pairingURL, _ := dockerPairing(s.ctx, container, state.StartedAt)
+	if err := s.ctx.Err(); err != nil {
+		return false, err
+	}
+	fmt.Fprintln(s.out, "Готово. Workspace работает в фоне; консоль свободна.")
+	printWorkspacePairing(s.out, os.Stdout, c.Port, pairingURL)
 	return true, nil
 }

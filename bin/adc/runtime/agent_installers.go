@@ -88,12 +88,12 @@ func (dshDriver) Install(i *toolInstaller) error {
 	if i.works("dsh") {
 		return nil
 	}
-	_, err := i.run(i.home, "npm", "install", "-g", "--allow-scripts=@deepseek-ai/dsh-subprocess-local,node-pty,koffi", "@deepseek-ai/dsh")
-	if err != nil {
-		_, err = i.run(i.home, "npm", "install", "-g", "@deepseek-ai/dsh")
-	}
+	// Request the tag explicitly because npm excludes prereleases from *.
+	_, err := i.run(i.home, "npm", "install", "-g", "--allow-scripts=@deepseek-ai/dsh-subprocess-local,node-pty,koffi", "@deepseek-ai/dsh@latest")
 	if err != nil {
 		fmt.Fprintln(i.out, "DSH не установлен:", err)
+	} else if !i.works("dsh") {
+		fmt.Fprintln(i.out, "DSH установлен, но --version не работает")
 	}
 	return nil
 }

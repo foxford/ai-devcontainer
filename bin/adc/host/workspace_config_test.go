@@ -334,7 +334,7 @@ func TestWorkspaceStartReloadsSavedConfigBeforeDocker(t *testing.T) {
 	if err := a.shared().Save(current); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Start(stale); err == nil || !strings.Contains(err.Error(), "порты Orca") {
+	if err := a.Start(); err == nil || !strings.Contains(err.Error(), "порты Orca") {
 		t.Fatal("start did not revalidate the saved config before calling Docker", err)
 	}
 }

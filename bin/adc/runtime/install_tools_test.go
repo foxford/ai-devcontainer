@@ -98,6 +98,9 @@ func TestToolInstallerRepairsBrokenAgentsAndPinsOmniRoute(t *testing.T) {
 						writeFixture(t, filepath.Join(tools, "bin", "claude"), "real launcher")
 					}
 					if strings.Contains(joined, "@deepseek-ai/dsh") {
+						if joined != "install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,node-pty,koffi @deepseek-ai/dsh@latest" {
+							t.Fatal("DSH needs an explicit tag and allowed scripts", args)
+						}
 						if optionalFails {
 							return nil, errors.New("DSH unavailable")
 						}
@@ -125,6 +128,13 @@ func TestToolInstallerRepairsBrokenAgentsAndPinsOmniRoute(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(home, ".config", "opencode", "skills")); !os.IsNotExist(err) {
 				t.Fatal("installer delivered private stock skills outside catalog")
+			}
+			wantChecks := 2
+			if optionalFails {
+				wantChecks = 1
+			}
+			if strings.Count(strings.Join(calls, "\n"), "dsh --version") != wantChecks {
+				t.Fatalf("unexpected DSH checks: %v", calls)
 			}
 			before := len(fetches)
 			if err := i.install(); err != nil {

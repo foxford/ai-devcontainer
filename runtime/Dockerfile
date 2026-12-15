@@ -7,7 +7,7 @@ COPY bin/ bin/
 ARG ADC_REVISION=unknown
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X github.com/foxford/ai-devcontainer/bin/adc/internal.Revision=${ADC_REVISION}" -o /adc ./bin/adc
 
-FROM node:24.18.0-bookworm-slim AS node-toolchain
+FROM node:24.24.0-bookworm-slim AS node-toolchain
 FROM debian:bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
 

@@ -133,7 +133,7 @@ func TestLegacyPendingBlocksStartBeforeDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := (*App)(&shared.App{State: state})
-	if err := a.Start(shared.Config{Name: "migration"}); err == nil || !strings.Contains(err.Error(), "миграция не завершена") {
+	if err := a.Start(); err == nil || !strings.Contains(err.Error(), "миграция не завершена") {
 		t.Fatalf("started incomplete migration: %v", err)
 	}
 }

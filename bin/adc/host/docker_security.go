@@ -28,8 +28,8 @@ func dockerAppArmorName() string {
 	return fmt.Sprintf("adc-runtime-%x", sum)
 }
 
-func (a *App) prepareDockerAppArmor() (string, error) {
-	options, err := shared.Output("", "docker", "info", "--format", "{{json .SecurityOptions}}")
+func (a *App) prepareDockerAppArmor(s *startupSession) (string, error) {
+	options, err := s.docker().output("info", "--format", "{{json .SecurityOptions}}")
 	if err != nil {
 		return "", err
 	}
@@ -42,8 +42,13 @@ func (a *App) prepareDockerAppArmor() (string, error) {
 		if err != nil {
 			return fmt.Errorf("для Docker AppArmor нужен установленный на хосте apparmor_parser: %w", err)
 		}
-		fmt.Println("Загрузка профиля AppArmor ADC; могут потребоваться права sudo")
-		return adminRun(parser, "-r", "-K", path)
+		fmt.Fprintln(s.out, "Загрузка профиля AppArmor ADC; могут потребоваться права sudo")
+		cmd := exec.CommandContext(s.ctx, parser, "-r", "-K", path)
+		if os.Geteuid() != 0 {
+			cmd = exec.CommandContext(s.ctx, "sudo", parser, "-r", "-K", path)
+		}
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, s.out, s.stderr
+		return cmd.Run()
 	})
 }
 

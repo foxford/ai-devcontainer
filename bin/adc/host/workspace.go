@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	shared "github.com/foxford/ai-devcontainer/bin/adc/internal"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
+
+	shared "github.com/foxford/ai-devcontainer/bin/adc/internal"
 )
 
 func (a *App) Workspace(args []string) error {
@@ -64,19 +68,17 @@ func (a *App) Workspace(args []string) error {
 			return nil
 		})
 	}
+	if args[0] == "start" {
+		if err := a.shared().RequireHost(); err != nil {
+			return err
+		}
+		return a.Start()
+	}
 	c, e := a.shared().Load()
 	if e != nil {
 		return e
 	}
 	switch args[0] {
-	case "start":
-		if e = a.shared().RequireHost(); e != nil {
-			return e
-		}
-		if shared.IsTerminalOutput(os.Stdout) {
-			a.shared().ShowUpdateNotice(os.Stdout)
-		}
-		return a.Start(c)
 	case "stop":
 		if e = a.shared().RequireHost(); e != nil {
 			return e
@@ -222,32 +224,67 @@ func (a *App) ensureImage(d dockerCommands) (string, error) {
 	}
 	return strings.TrimSpace(string(data)), nil
 }
-func (a *App) Start(c shared.Config) error {
-	return a.shared().LockedFile("update.lockfile", func() error {
-		return a.shared().LockedFile("lifecycle.lockfile", func() error {
-			if err := a.checkMigration(); err != nil {
-				return err
-			}
-			// A config change may have completed while start waited for this lock.
-			var err error
-			c, err = a.shared().Load()
-			if err != nil {
-				return err
-			}
-			if resumed, err := a.resumeReplacement(c, realDocker(), a.replacementWait(c)); resumed || err != nil {
-				return err
-			}
-			image, err := a.ensureImage(realDocker())
-			if err != nil {
-				return err
-			}
-			prepared, err := a.prepareWorkspace(c, image)
-			if err != nil {
-				return err
-			}
-			return a.launchWorkspace(prepared, realDocker(), a.replacementWait(c))
+func (a *App) Start() error {
+	return a.logStart(func(s *startupSession) error {
+		if shared.IsTerminalOutput(os.Stdout) {
+			a.shared().ShowUpdateNotice(s.out)
+		}
+		return a.shared().LockedFile("update.lockfile", func() error {
+			return a.shared().LockedFile("lifecycle.lockfile", func() error {
+				if err := a.checkMigration(); err != nil {
+					return err
+				}
+				c, err := a.shared().Load()
+				if err != nil {
+					return err
+				}
+				ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+				defer stop()
+				s.ctx = ctx
+				fmt.Fprintln(s.out, "Ctrl+C отменяет запуск и останавливает контейнер workspace, включая активные сеансы.")
+				err = a.startWorkspace(c, s)
+				if ctx.Err() == nil {
+					return err
+				}
+				stop()
+				return s.interrupt(a.shared().Container(c))
+			})
 		})
 	})
+}
+
+func (s *startupSession) interrupt(container string) error {
+	fmt.Fprintln(s.out, "Запуск прерван. Останавливаю", container)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cleanup := *s
+	cleanup.ctx = ctx
+	d := cleanup.docker()
+	active, err := d.container(container)
+	if err == nil && active != nil && (active.State.Status == "running" || active.State.Status == "restarting") {
+		err = d.run("stop", active.ID)
+	}
+	if err != nil {
+		return fmt.Errorf("запуск прерван, не удалось подтвердить остановку %s: %w", container, err)
+	}
+	return errors.New("запуск отменён, контейнер workspace не работает")
+}
+
+func (a *App) startWorkspace(c shared.Config, s *startupSession) error {
+	d := s.docker()
+	wait := a.replacementWait(c, s)
+	if resumed, err := a.resumeReplacement(c, d, wait); resumed || err != nil {
+		return err
+	}
+	image, err := a.ensureImage(d)
+	if err != nil {
+		return err
+	}
+	prepared, err := a.prepareWorkspace(c, image, s)
+	if err != nil {
+		return err
+	}
+	return a.launchWorkspace(prepared, d, wait)
 }
 
 func (a *App) checkMigration() error {

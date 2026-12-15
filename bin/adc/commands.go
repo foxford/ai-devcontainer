@@ -111,7 +111,7 @@ func commandTree() *cobra.Command {
 		}
 		return (*host.App)(a).WorkspaceConfig(argv, c.OutOrStdout())
 	}
-	for _, s := range []struct{ name, help string }{{"start", "Запустить среду в фоне и дождаться готовности с выводом этапов"}, {"stop", "Остановить среду с сохранением данных"}, {"status", "Состояние контейнера и готовность среды"}, {"map", "Обновить карту проектов и знаний"}} {
+	for _, s := range []struct{ name, help string }{{"start", "Дождаться готовности среды и сохранить журнал запуска. Ctrl+C остановит контейнер"}, {"stop", "Остановить среду с сохранением данных"}, {"status", "Состояние контейнера и готовность среды"}, {"map", "Обновить карту проектов и знаний"}} {
 		leaf(workspace, s.name, s.help, cobra.NoArgs, "workspace", s.name)
 	}
 	logs := leaf(workspace, "logs", "Полные логи подготовки среды и сервера Orca", cobra.NoArgs, "workspace", "logs")

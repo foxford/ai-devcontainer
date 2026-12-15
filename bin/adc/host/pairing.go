@@ -20,7 +20,7 @@ func dockerPairing(ctx context.Context, container string, started time.Time) (st
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "logs", "--since", started.UTC().Format(time.RFC3339Nano), container)
+	cmd := startupCommand(ctx, "docker", "logs", "--since", started.UTC().Format(time.RFC3339Nano), container)
 	return pairingFromCommand(cmd, cancel)
 }
 
@@ -95,12 +95,12 @@ func validPairingURL(value string) bool {
 	return err == nil && u.Scheme == "orca" && u.Host == "pair" && u.User == nil && u.Path == "" && u.Fragment == "" && u.Query().Get("code") != ""
 }
 
-func printWorkspacePairing(out io.Writer, port int, pairingURL string) {
+func printWorkspacePairing(out, terminal io.Writer, port int, pairingURL string) {
 	fmt.Fprintf(out, "Orca → Add Server → 127.0.0.1:%d\n", port)
 	if pairingURL == "" {
 		fmt.Fprintln(out, "Не удалось получить pairing URL. Откройте adc workspace logs и найдите pairing.url в последнем событии orca_server_ready.")
 		return
 	}
 	// Keep the URL on its own logical line for copying, without decoration or wrapping.
-	fmt.Fprintf(out, "Access link:\n%s\n", pairingURL)
+	fmt.Fprintf(terminal, "Access link:\n%s\n", pairingURL)
 }

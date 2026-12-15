@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -64,7 +63,7 @@ type preparedWorkspace struct {
 	Replace  bool
 }
 
-func (a *App) prepareWorkspace(c shared.Config, image string) (*preparedWorkspace, error) {
+func (a *App) prepareWorkspace(c shared.Config, image string, s *startupSession) (*preparedWorkspace, error) {
 	if err := a.checkMigration(); err != nil {
 		return nil, err
 	}
@@ -75,7 +74,7 @@ func (a *App) prepareWorkspace(c shared.Config, image string) (*preparedWorkspac
 	if err != nil {
 		return nil, err
 	}
-	profile, err := a.prepareDockerAppArmor()
+	profile, err := a.prepareDockerAppArmor(s)
 	if err != nil {
 		return nil, fmt.Errorf("подготовка Docker AppArmor: %w", err)
 	}
@@ -93,7 +92,7 @@ func (a *App) prepareWorkspace(c shared.Config, image string) (*preparedWorkspac
 	}
 	sum := sha256.Sum256(data)
 	args[len(args)-1] = image
-	existing, err := realDocker().container(a.shared().Container(c))
+	existing, err := s.docker().container(a.shared().Container(c))
 	if err != nil {
 		return nil, err
 	}
@@ -144,10 +143,10 @@ func (a *App) readReplacement(c shared.Config) (*workspaceReplacement, error) {
 
 type replacementWait func(resuming bool) (ready bool, err error)
 
-func (a *App) replacementWait(c shared.Config) replacementWait {
+func (a *App) replacementWait(c shared.Config, s *startupSession) replacementWait {
 	return func(resuming bool) (bool, error) {
 		if resuming {
-			state, err := dockerStartup(context.Background(), a.shared().Container(c))
+			state, err := dockerStartup(s.ctx, a.shared().Container(c))
 			if err != nil {
 				return false, err
 			}
@@ -156,16 +155,16 @@ func (a *App) replacementWait(c shared.Config) replacementWait {
 			}
 			if state.Progress.State == "failed" || state.Status != "running" {
 				if state.Status == "running" || state.Status == "restarting" {
-					if err := realDocker().run("stop", a.shared().Container(c)); err != nil {
+					if err := s.docker().run("stop", a.shared().Container(c)); err != nil {
 						return false, err
 					}
 				}
-				if err := realDocker().run("start", a.shared().Container(c)); err != nil {
+				if err := s.docker().run("start", a.shared().Container(c)); err != nil {
 					return false, err
 				}
 			}
 		}
-		return a.waitForWorkspaceReady(c)
+		return a.waitForWorkspaceReady(c, s)
 	}
 }
 
@@ -237,7 +236,7 @@ func (a *App) finishReplacement(r *workspaceReplacement, d dockerCommands, wait 
 	}
 	ready, err := wait(resuming)
 	if err != nil {
-		return fmt.Errorf("новый runtime не подтвердил готовность; прежний контейнер сохранён как %s; диагностика: adc workspace logs; повтор: adc workspace start: %w", r.Backup, err)
+		return fmt.Errorf("новый runtime не подтвердил готовность; прежний контейнер сохранён как %s; повтор: adc workspace start: %w", r.Backup, err)
 	}
 	if !ready {
 		return nil

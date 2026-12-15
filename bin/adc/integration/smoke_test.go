@@ -193,7 +193,8 @@ func TestDockerWorkspace(t *testing.T) {
 	// Import creates a non-empty volume with volume-nocopy before first start.
 	docker("run", "--rm", "--network", "none", "--mount", "type=volume,src="+container+"-home,dst=/home/node,volume-nocopy", "--entrypoint", "sh", "adc-runtime:local", "-c", `mkdir -p /home/node/.codex; printf 'ADC_IMPORTED_AUTH\n' > /home/node/.codex/auth.json; printf '# Installer settings must survive\nexport PATH="$HOME/.local/bin:$PATH"\n# adc:agents:start\n. /opt/ai-devcontainer/runtime/shell-env.sh\n# adc:agents:end\n' > /home/node/.zshrc`)
 	startup := adc("workspace", "start")
-	assertContains(startup, "Ctrl+C прекращает только ожидание")
+	assertContains(startup, "Ctrl+C отменяет запуск")
+	assertContains(startup, "Журнал запуска:")
 	assertContains(startup, "консоль свободна")
 	assertContains(adc("workspace", "status"), "running (готов)")
 	checkPublishedHTTPPort(t, docker, container, fixtureBinary, publishedHostPort, publishedContainerPort)

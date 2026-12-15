@@ -89,7 +89,7 @@ func TestWorkspacePairingPrintsURLOnItsOwnLineUnchanged(t *testing.T) {
 				t.Fatal(err)
 			}
 			var out bytes.Buffer
-			printWorkspacePairing(&out, 6770, pairingURL)
+			printWorkspacePairing(&out, &out, 6770, pairingURL)
 			want := "Orca → Add Server → 127.0.0.1:6770\nAccess link:\n" + tc.pairingURL + "\n"
 			if out.String() != want {
 				t.Fatalf("pairing output changed the URL or added text to its line: got %q, want %q", out.String(), want)
@@ -172,6 +172,7 @@ case "$1" in
 inspect) printf '%s\n' '{"Status":"running","StartedAt":"2026-10-15T10:00:00.123456789Z"}' ;;
 exec) printf '%s\n' '{"state":"ready","updated":"2026-10-15T10:01:00Z"}' ;;
 logs)
+  if [ "$2" = --timestamps ]; then exit 0; fi
   if [ "$2" != --since ] || [ "$3" != 2026-10-15T10:00:00.123456789Z ] || [ "$4" != adc-pairing-test ]; then
     printf '%s\n' '{"type":"orca_server_ready","pairing":{"available":true,"url":"orca://pair?code=stale"}}'
   elif [ "$ADC_TEST_PAIRING_MODE" = ready ]; then
@@ -195,7 +196,7 @@ esac
 			stdout := os.Stdout
 			os.Stdout = out
 			defer func() { os.Stdout = stdout }()
-			ready, err := (&App{}).waitForWorkspaceReady(shared.Config{Name: "pairing-test", Port: 6770})
+			ready, err := (&App{}).waitForWorkspaceReady(shared.Config{Name: "pairing-test", Port: 6770}, &startupSession{ctx: context.Background(), out: out, stderr: out, since: time.Now()})
 			os.Stdout = stdout
 			if err != nil || !ready {
 				t.Fatalf("lost readiness: ready=%v error=%v", ready, err)
