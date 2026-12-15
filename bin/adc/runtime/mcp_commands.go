@@ -45,8 +45,19 @@ func (a *App) secretFile(root, scope string) string {
 }
 
 func setSecret(path, key, value string) error {
-	if !envName.MatchString(key) || strings.ContainsAny(value, "\r\n") {
-		return errors.New("некорректное имя или значение переменной секрета")
+	return setSecrets(path, map[string]string{key: value})
+}
+
+// Replace related values in one atomic write so readers never combine a new
+// service address with a credential from the previous configuration.
+func setSecrets(path string, values map[string]string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	for key, value := range values {
+		if !envName.MatchString(key) || strings.ContainsAny(value, "\r\n") {
+			return errors.New("некорректное имя или значение переменной секрета")
+		}
 	}
 	data, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
@@ -59,7 +70,7 @@ func setSecret(path, key, value string) error {
 			trimmed = strings.TrimSpace(strings.TrimPrefix(trimmed, "export "))
 		}
 		candidate, _, ok := strings.Cut(trimmed, "=")
-		if ok && strings.TrimSpace(candidate) == key {
+		if _, replace := values[strings.TrimSpace(candidate)]; ok && replace {
 			continue
 		}
 		if line != "" {
@@ -67,7 +78,9 @@ func setSecret(path, key, value string) error {
 		}
 	}
 	// Values are literal data; readSecrets strips only these outer quotes.
-	kept = append(kept, key+"=\""+value+"\"")
+	for _, key := range sortedKeys(values) {
+		kept = append(kept, key+"=\""+values[key]+"\"")
+	}
 	return secureWrite(path, []byte(strings.Join(kept, "\n")+"\n"))
 }
 

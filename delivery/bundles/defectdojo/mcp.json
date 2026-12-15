@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "defectdojo": {
+      "command": "adc",
+      "args": [
+        "defectdojo-mcp",
+        "${REPO_ROOT}"
+      ],
+      "env": {
+        "ADC_RUNTIME": "1",
+        "ADC_HOME": "${ADC_HOME}",
+        "AI_DEVCONTAINER_HOME": "${AI_DEVCONTAINER_HOME}"
+      },
+      "x-requires": [
+        "env:DEFECTDOJO_URL",
+        "env:DEFECTDOJO_PRODUCT_ID",
+        "env:DEFECTDOJO_API_KEY"
+      ]
+    }
+  }
+}

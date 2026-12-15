@@ -1,9 +1,7 @@
 package runtime
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,24 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	shared "github.com/foxford/ai-devcontainer/bin/adc/internal"
 )
 
-type graphRequest struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params"`
-}
-type graphTool struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Schema      map[string]any `json:"inputSchema"`
-}
-
-func graphTools() []graphTool {
-	tools := []graphTool{}
+func graphTools() []stdioTool {
+	tools := []stdioTool{}
 	for _, entry := range []struct {
 		name, description string
 		fields            []string
@@ -37,7 +21,7 @@ func graphTools() []graphTool {
 		for _, field := range entry.fields {
 			properties[field] = map[string]any{"type": "string", "minLength": 1, "maxLength": 4096}
 		}
-		tools = append(tools, graphTool{"graphify_" + entry.name, entry.description, map[string]any{"type": "object", "properties": properties, "required": entry.fields, "additionalProperties": false}})
+		tools = append(tools, stdioTool{"graphify_" + entry.name, entry.description, map[string]any{"type": "object", "properties": properties, "required": entry.fields, "additionalProperties": false}})
 	}
 	return tools
 }
@@ -66,37 +50,11 @@ func graphArguments(name string, values map[string]string, root string) ([]strin
 }
 
 func (a *App) GraphMCP(root string, input io.Reader, output io.Writer) error {
-	if err := a.shared().RequireRuntime(); err != nil {
-		return err
-	}
-	absolute, err := filepath.Abs(root)
+	project, err := a.mcpCheckout(root, "graphify")
 	if err != nil {
 		return err
 	}
-	checkout, err := shared.Output(absolute, "git", "rev-parse", "--show-toplevel")
-	if err != nil {
-		return err
-	}
-	if filepath.Clean(absolute) != filepath.Clean(checkout) {
-		return errors.New("MCP требует корень checkout")
-	}
-	root = checkout
-	config, err := a.shared().Load()
-	if err != nil {
-		return err
-	}
-	project, err := a.FindCheckout(config, root)
-	if err != nil {
-		return err
-	}
-	project.RuntimePath = root
-	caps, err := a.shared().ProjectCapabilities(project)
-	if err != nil {
-		return err
-	}
-	if !shared.Contains(caps, "graphify") {
-		return errors.New("checkout не подключил capability graphify")
-	}
+	root = project.RuntimePath
 	call := func(name string, values map[string]string) (string, error) {
 		args, err := graphArguments(name, values, root)
 		if err != nil {
@@ -118,70 +76,11 @@ func (a *App) GraphMCP(root string, input io.Reader, output io.Writer) error {
 	return serveGraphMCP(input, output, call)
 }
 func serveGraphMCP(input io.Reader, output io.Writer, call func(string, map[string]string) (string, error)) error {
-	scanner := bufio.NewScanner(input)
-	scanner.Buffer(make([]byte, 4096), 1<<20)
-	write := func(id json.RawMessage, result any, code int, message string) error {
-		response := map[string]any{"jsonrpc": "2.0", "id": id}
-		if code != 0 {
-			response["error"] = map[string]any{"code": code, "message": message}
-		} else {
-			response["result"] = result
+	return serveStdioMCP(input, output, "adc-graphify", "Use the checkout graph for architecture and impact analysis, then verify relevant source files.", graphTools(), func(name string, args map[string]string) (string, error) {
+		text, err := call(name, args)
+		if err != nil {
+			return "", fmt.Errorf("Graphify недоступна: %w. Используйте поиск и исходники.", err)
 		}
-		return json.NewEncoder(output).Encode(response)
-	}
-	for scanner.Scan() {
-		var request graphRequest
-		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
-			if err = write(json.RawMessage("null"), nil, -32700, "Parse error"); err != nil {
-				return err
-			}
-			continue
-		}
-		if len(request.ID) == 0 {
-			continue
-		}
-		var result any
-		code := 0
-		message := ""
-		if request.JSONRPC != "2.0" {
-			code = -32600
-			message = "Invalid Request"
-		} else {
-			switch request.Method {
-			case "initialize":
-				var params struct{ ProtocolVersion string }
-				_ = json.Unmarshal(request.Params, &params)
-				if params.ProtocolVersion == "" {
-					params.ProtocolVersion = "2024-11-05"
-				}
-				result = map[string]any{"protocolVersion": params.ProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "adc-graphify", "version": "1.0.0"}, "instructions": "Use the checkout graph for architecture and impact analysis, then verify relevant source files."}
-			case "ping":
-				result = map[string]any{}
-			case "tools/list":
-				result = map[string]any{"tools": graphTools()}
-			case "tools/call":
-				var params struct {
-					Name      string
-					Arguments map[string]string
-				}
-				if err := json.Unmarshal(request.Params, &params); err != nil {
-					code = -32602
-					message = "Invalid params"
-					break
-				}
-				text, err := call(params.Name, params.Arguments)
-				if err != nil {
-					text = "Graphify недоступна: " + err.Error() + ". Используйте поиск и исходники."
-				}
-				result = map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}, "isError": err != nil}
-			default:
-				code = -32601
-				message = "Method not found"
-			}
-		}
-		if err := write(request.ID, result, code, message); err != nil {
-			return err
-		}
-	}
-	return scanner.Err()
+		return text, nil
+	})
 }

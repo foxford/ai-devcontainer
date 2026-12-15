@@ -96,7 +96,8 @@ func (a *App) resolveBundle(name, manifest string) (DeliveryCapability, error) {
 		}
 		seen := map[string]bool{}
 		for _, prompt := range setup.Prompts {
-			if prompt.Label == "" || seen[prompt.Key] || (prompt.Key != "url" && (!prompt.Secret || !regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`).MatchString(prompt.Key))) || (prompt.Key == "url" && prompt.Secret) || (prompt.Secret && prompt.Default != "") {
+			visible := prompt.Key == "url" || (setup.Server == "defectdojo" && (prompt.Key == "DEFECTDOJO_PRODUCT_ID" || prompt.Key == "DEFECTDOJO_URL"))
+			if prompt.Label == "" || seen[prompt.Key] || (!visible && !prompt.Secret) || !regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`).MatchString(prompt.Key) || (prompt.Key == "url" && prompt.Secret) || (prompt.Key != "url" && prompt.Default != "") {
 				return result, fmt.Errorf("bundle %s: некорректный вопрос activation", name)
 			}
 			seen[prompt.Key] = true

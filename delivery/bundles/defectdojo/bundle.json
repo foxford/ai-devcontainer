@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "name": "defectdojo",
+  "description": "Активные находки и CVE одного или нескольких продуктов DefectDojo",
+  "exports": {
+    "instructions": [
+      "instructions.md"
+    ],
+    "skills": [
+      "defectdojo"
+    ],
+    "mcp": {
+      "source": "mcp.json",
+      "servers": [
+        "defectdojo"
+      ]
+    }
+  },
+  "activation": {
+    "server": "defectdojo",
+    "requirements": [
+      "Подготовьте адрес DefectDojo и API v2 Token с правом чтения нужных продуктов.",
+      "Для монорепозитория перечислите ID через запятую. Введите ? для списка или ?portal для поиска по названию.",
+      "ADC скроет ввод токена и сохранит настройки в .agents/mcp.secrets.env."
+    ],
+    "prompts": [
+      {
+        "key": "DEFECTDOJO_URL",
+        "label": "HTTPS-адрес без пути, например https://dojo.example.org"
+      },
+      {
+        "key": "DEFECTDOJO_API_KEY",
+        "label": "DefectDojo API v2 Token",
+        "secret": true
+      },
+      {
+        "key": "DEFECTDOJO_PRODUCT_ID",
+        "label": "Продукты репозитория (123 или 123, 456, поиск — ?portal)"
+      }
+    ]
+  }
+}

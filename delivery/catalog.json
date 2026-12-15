@@ -70,6 +70,9 @@
         "figma"
       ]
     },
+    "defectdojo": {
+      "bundle": "bundles/defectdojo/bundle.json"
+    },
     "obsidian": {
       "bundle": "bundles/obsidian/bundle.json"
     },

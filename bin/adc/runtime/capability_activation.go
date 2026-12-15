@@ -87,7 +87,13 @@ func (a *App) configureActivation(p shared.Project, setup *shared.CapabilityActi
 	if plan.Defs[setup.Server] == nil {
 		return fmt.Errorf("MCP %s не выбран; добавьте соответствующую capability", setup.Server)
 	}
-	variables, err := a.activationVariables(p)
+	var variables map[string]string
+	// Keep the destination and its credential together in the same checkout.
+	if setup.Server == "defectdojo" {
+		variables, err = readSecrets(a.secretFile(p.RuntimePath, "project"))
+	} else {
+		variables, err = a.activationVariables(p)
+	}
 	if err != nil {
 		return err
 	}
@@ -97,6 +103,9 @@ func (a *App) configureActivation(p shared.Project, setup *shared.CapabilityActi
 	printed := false
 	for _, prompt := range setup.Prompts {
 		current := variables[prompt.Key]
+		if setup.Server == "defectdojo" && prompt.Key == "DEFECTDOJO_API_KEY" && secrets["DEFECTDOJO_URL"] != variables["DEFECTDOJO_URL"] {
+			current = ""
+		}
 		needed := current == ""
 		if prompt.Key == "url" {
 			current, _ = plan.Defs[setup.Server]["url"].(string)
@@ -125,7 +134,15 @@ func (a *App) configureActivation(p shared.Project, setup *shared.CapabilityActi
 				}
 				printed = true
 			}
-			current, err = input(prompt, current)
+			if setup.Server == "defectdojo" && prompt.Key == "DEFECTDOJO_PRODUCT_ID" {
+				client, e := dojoConnection(secrets)
+				if e != nil {
+					return e
+				}
+				current, err = client.chooseProducts(os.Stderr, func() (string, error) { return input(prompt, current) })
+			} else {
+				current, err = input(prompt, current)
+			}
 			if err != nil {
 				return err
 			}
@@ -141,6 +158,11 @@ func (a *App) configureActivation(p shared.Project, setup *shared.CapabilityActi
 				return fmt.Errorf("некорректное значение %s", prompt.Key)
 			}
 			secrets[prompt.Key] = current
+		}
+	}
+	if setup.Server == "defectdojo" {
+		if _, err := newDojoClient(secrets); err != nil {
+			return err
 		}
 	}
 	if !changed {
@@ -196,10 +218,11 @@ func (a *App) configureActivation(p shared.Project, setup *shared.CapabilityActi
 				server[field] = values
 			}
 		}
-		for key, value := range secrets {
-			if err := setSecret(a.secretFile(p.RuntimePath, "project"), key, value); err != nil {
-				return err
-			}
+		if err := setSecrets(a.secretFile(p.RuntimePath, "project"), secrets); err != nil {
+			return err
+		}
+		if len(server) == 0 {
+			return a.ignoreProject(p)
 		}
 		layer.Servers[setup.Server] = server
 		if err := writeLayer(layer); err != nil {

@@ -130,6 +130,11 @@ func dispatch(args []string) error {
 			dir = wd
 		}
 		return forward(dir, false)
+	case "defectdojo-mcp":
+		if !ctx.Runtime || len(args) != 2 {
+			return errors.New("defectdojo-mcp доступен только внутри ADC")
+		}
+		return r.DefectDojoMCP(args[1], os.Stdin, os.Stdout)
 	case "graphify-mcp":
 		if !ctx.Runtime || len(args) != 2 {
 			return errors.New("graphify-mcp доступен только внутри ADC")

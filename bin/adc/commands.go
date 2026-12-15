@@ -250,6 +250,7 @@ func commandTree() *cobra.Command {
 		c := leaf(root, s.name+" [arguments...]", s.help, cobra.ArbitraryArgs, s.name)
 		c.DisableFlagParsing = true
 	}
+	leaf(root, "defectdojo-mcp <checkout>", "MCP DefectDojo для checkout", cobra.ExactArgs(1), "defectdojo-mcp").Hidden = true
 	mcpGraph := leaf(root, "graphify-mcp <checkout>", "MCP Graphify для checkout", cobra.ExactArgs(1), "graphify-mcp")
 	mcpGraph.Hidden = true
 	refreshGraph := leaf(root, "graphify-refresh <checkout>", "Фоновое обновление индекса checkout", cobra.ExactArgs(1), "graphify-refresh")
@@ -306,7 +307,7 @@ func configureCommandSide(root *cobra.Command, runtime bool) {
 	}
 	if !runtime {
 		root.Short = "Общая изолированная среда разработчика — управление на хосте"
-		remove(root, "banner", "runtime-init", "runtime-serve", "runtime-legacy-archive", "runtime-legacy-shared-archive", "runtime-legacy-import", "runtime-legacy-finish", "graphify-mcp", "graphify-refresh")
+		remove(root, "banner", "runtime-init", "runtime-serve", "runtime-legacy-archive", "runtime-legacy-shared-archive", "runtime-legacy-import", "runtime-legacy-finish", "defectdojo-mcp", "graphify-mcp", "graphify-refresh")
 		return
 	}
 	root.Short = "Общая среда разработчика — команды внутри контейнера"
