@@ -23,7 +23,7 @@ type downloadOptions struct {
 }
 
 func download(client *http.Client, asset Artifact, dest string) error {
-	return downloadWithOptions(client, asset, dest, downloadOptions{"Orca", os.Stdout, time.Sleep, time.Second})
+	return downloadWithOptions(client, asset, dest, downloadOptions{"Orca", timed(os.Stdout), time.Sleep, time.Second})
 }
 
 func downloadWithOptions(client *http.Client, asset Artifact, dest string, options downloadOptions) error {

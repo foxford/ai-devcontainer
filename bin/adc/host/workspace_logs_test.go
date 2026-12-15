@@ -24,12 +24,12 @@ func TestWorkspaceLogsKeepsPairingBeforeLastHundredLines(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer
 			err := runWorkspaceLogs("adc-test", tc.args, func(dir, name string, args ...string) error {
-				if dir != "" || name != "docker" || len(args) != 4 || args[0] != "logs" || args[1] != "--tail" || args[3] != "adc-test" {
+				if dir != "" || name != "docker" || len(args) != 5 || args[0] != "logs" || args[1] != "--timestamps" || args[2] != "--tail" || args[4] != "adc-test" {
 					t.Fatalf("unexpected Docker invocation: %q %q %q", dir, name, args)
 				}
 				selected := lines
-				if args[2] != "all" {
-					limit, err := strconv.Atoi(args[2])
+				if args[3] != "all" {
+					limit, err := strconv.Atoi(args[3])
 					if err != nil {
 						return err
 					}
@@ -48,7 +48,7 @@ func TestWorkspaceLogsKeepsPairingBeforeLastHundredLines(t *testing.T) {
 func TestWorkspaceLogsFollowAndDockerFailure(t *testing.T) {
 	wantErr := errors.New("Docker unavailable")
 	err := runWorkspaceLogs("adc-test", []string{"--tail", "0", "--follow"}, func(dir, name string, args ...string) error {
-		if dir != "" || name != "docker" || !reflect.DeepEqual(args, []string{"logs", "--tail", "0", "--follow", "adc-test"}) {
+		if dir != "" || name != "docker" || !reflect.DeepEqual(args, []string{"logs", "--timestamps", "--tail", "0", "--follow", "adc-test"}) {
 			t.Fatalf("unexpected Docker invocation: %q %q %q", dir, name, args)
 		}
 		return wantErr

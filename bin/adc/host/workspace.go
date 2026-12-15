@@ -64,7 +64,7 @@ func (a *App) Workspace(args []string) error {
 			if e := a.shared().Save(c); e != nil {
 				return e
 			}
-			fmt.Println("Workspace:", filepath.Join(a.State, "workspace.json"))
+			fmt.Fprintln(timed(os.Stdout), "Workspace:", filepath.Join(a.State, "workspace.json"))
 			return nil
 		})
 	}

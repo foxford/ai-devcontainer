@@ -218,3 +218,11 @@ esac
 		})
 	}
 }
+
+func TestTerminalPairingLink(t *testing.T) {
+	const target = "orca://pair?code=test%2Bvalue%3D&v=1"
+	want := "\033]8;;" + target + "\033\\\033[4m" + target + "\033[24m\033]8;;\033\\"
+	if got := terminalPairingLink(target); got != want {
+		t.Fatalf("unexpected link %q", got)
+	}
+}

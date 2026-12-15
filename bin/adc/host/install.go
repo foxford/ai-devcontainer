@@ -52,13 +52,13 @@ func (a *App) Install(noOrca, noShell bool, root *cobra.Command) error {
 		}
 	}
 	if pending != nil {
-		fmt.Println("Установка завершена. Перед workspace start:", pending.Error())
+		fmt.Fprintln(timed(os.Stdout), "Установка завершена. Перед workspace start:", pending.Error())
 		return nil
 	}
 	if noShell {
-		fmt.Println("Параллельная установка завершена. Используйте бинарник из ADC_HOME/bin с явными AI_DEVCONTAINER_HOME и ADC_HOME; PATH не изменён.")
+		fmt.Fprintln(timed(os.Stdout), "Параллельная установка завершена. Используйте бинарник из ADC_HOME/bin с явными AI_DEVCONTAINER_HOME и ADC_HOME; PATH не изменён.")
 	} else {
-		fmt.Println("Установка завершена. Откройте новый терминал; adc project add <path>; adc workspace start")
+		fmt.Fprintln(timed(os.Stdout), "Установка завершена. Откройте новый терминал; adc project add <path>; adc workspace start")
 	}
 	return nil
 }
@@ -84,7 +84,7 @@ func (a *App) Prerequisites() error {
 		return errors.New("Git не найден: bootstrap install.sh/install.ps1 устанавливает Git перед клонированием")
 	}
 	if _, e := exec.LookPath("docker"); e != nil {
-		fmt.Println("Docker отсутствует — устанавливаю...")
+		fmt.Fprintln(timed(os.Stdout), "Docker отсутствует — устанавливаю...")
 		switch runtime.GOOS {
 		case "darwin":
 			if _, e = exec.LookPath("brew"); e != nil {
@@ -168,11 +168,11 @@ func (a *App) InstallOrca() error {
 	}
 	dir := filepath.Join(a.State, "orca", lock.Version)
 	dest := filepath.Join(dir, filepath.Base(asset.URL))
-	fmt.Println("Orca", lock.Version, "— подготовка пакета")
+	fmt.Fprintln(timed(os.Stdout), "Orca", lock.Version, "— подготовка пакета")
 	if e = download(&http.Client{Timeout: 15 * time.Minute}, asset, dest); e != nil {
 		return e
 	}
-	fmt.Println("Orca", lock.Version, "— установка")
+	fmt.Fprintln(timed(os.Stdout), "Orca", lock.Version, "— установка")
 	switch runtime.GOOS {
 	case "linux":
 		if e = os.Chmod(dest, 0755); e != nil {
@@ -205,7 +205,7 @@ func (a *App) InstallOrca() error {
 	if e = shared.AtomicWrite(filepath.Join(a.State, "orca-version"), []byte(lock.Version), 0644); e != nil {
 		return e
 	}
-	fmt.Println("Orca", lock.Version, "— установка завершена")
+	fmt.Fprintln(timed(os.Stdout), "Orca", lock.Version, "— установка завершена")
 	return nil
 }
 func installOrcaLibraries(binary string) error {
@@ -217,7 +217,7 @@ func installOrcaLibraries(binary string) error {
 	if !strings.Contains(string(data), "not found") {
 		return nil
 	}
-	fmt.Println("Orca: устанавливаю отсутствующие системные библиотеки")
+	fmt.Fprintln(timed(os.Stdout), "Orca: устанавливаю отсутствующие системные библиотеки")
 	if _, err = exec.LookPath("apt-get"); err == nil {
 		if err = adminRun("apt-get", "update"); err != nil {
 			return err

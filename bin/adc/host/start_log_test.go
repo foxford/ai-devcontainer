@@ -56,6 +56,15 @@ func TestStartLogPerAttempt(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := string(data)
+		for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+			prefix, _, _ := strings.Cut(line, " ")
+			if _, err := time.Parse("[15:04:05]", prefix); err != nil {
+				t.Fatalf("missing timestamp: %q", line)
+			}
+		}
+		if !strings.Contains(text, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC).Local().Format("[15:04:05] ")+"npm ETARGET") {
+			t.Fatal(text)
+		}
 		for _, want := range []string{file, "build stdout", "build stderr", "npm ETARGET"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("missing %s: %s", want, text)
@@ -142,5 +151,51 @@ esac
 	}
 	if !strings.Contains(output.String(), "runtime stderr") {
 		t.Fatal(output.String())
+	}
+}
+
+func TestStartupLabelsContainerID(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\nfor id do :; done\necho \"$id\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	var out bytes.Buffer
+	s := &startupSession{ctx: context.Background(), out: &out, stderr: os.Stderr}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"stop", "old-id"}, "Остановлен контейнер: old-id"},
+		{[]string{"run", "-d", "new-id"}, "Запущен новый контейнер: new-id"},
+		{[]string{"rm", "old-id"}, "Удалён прежний контейнер: old-id"},
+		{[]string{"rm", "-f", "new-id"}, "Удалён контейнер при откате: new-id"},
+		{[]string{"start", "old-id"}, "Запущен контейнер: old-id"},
+	} {
+		out.Reset()
+		if err := s.docker().run(tc.args...); err != nil {
+			t.Fatal(err)
+		}
+		if out.String() != tc.want+"\n" {
+			t.Fatal(out.String())
+		}
+	}
+}
+
+func TestTimestampWriterSplitLines(t *testing.T) {
+	var out bytes.Buffer
+	w := timed(&out)
+	stamp := time.Date(2026, 12, 15, 9, 8, 7, 0, time.Local)
+	for i, part := range []string{"first", " line\r\nsecond\nthird\n"} {
+		n, err := w.writeAt([]byte(part), stamp.Add(time.Duration(i)*time.Second))
+		if err != nil || n != len(part) {
+			t.Fatal(n, err)
+		}
+	}
+	if got := out.String(); got != "[09:08:07] first line\r\n[09:08:08] second\n[09:08:08] third\n" {
+		t.Fatalf("%q", got)
 	}
 }

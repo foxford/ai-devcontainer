@@ -23,7 +23,7 @@ func runWorkspaceLogs(container string, args []string, run func(string, string, 
 			return errors.New("--tail: укажите неотрицательное число строк или all")
 		}
 	}
-	argv := []string{"logs", "--tail", *tail}
+	argv := []string{"logs", "--timestamps", "--tail", *tail}
 	if *follow {
 		argv = append(argv, "--follow")
 	}

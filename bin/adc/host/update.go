@@ -26,7 +26,7 @@ func (a *App) applyUpdate(install func() error) error {
 	if err := a.checkMigration(); err != nil {
 		return err
 	}
-	s := &startupSession{ctx: context.Background(), out: os.Stdout, stderr: os.Stderr, since: time.Now().UTC()}
+	s := &startupSession{ctx: context.Background(), out: timed(os.Stdout), stderr: timed(os.Stderr), since: time.Now().UTC()}
 	var c shared.Config
 	state := ""
 	var prepared *preparedWorkspace
@@ -36,10 +36,10 @@ func (a *App) applyUpdate(install func() error) error {
 		if err != nil {
 			return err
 		}
-		if resumed, err := a.resumeReplacement(c, realDocker(), a.replacementWait(c, s)); resumed || err != nil {
+		if resumed, err := a.resumeReplacement(c, s.docker(), a.replacementWait(c, s)); resumed || err != nil {
 			return err
 		}
-		existing, err := realDocker().container(a.shared().Container(c))
+		existing, err := s.docker().container(a.shared().Container(c))
 		if err != nil {
 			return fmt.Errorf("не удалось проверить workspace перед обновлением: %w", err)
 		}
@@ -48,7 +48,7 @@ func (a *App) applyUpdate(install func() error) error {
 		}
 	}
 	return updateWorkspace(state, func() error {
-		image, err := a.ensureImage(realDocker())
+		image, err := a.ensureImage(s.docker())
 		if err != nil {
 			return err
 		}
@@ -63,7 +63,7 @@ func (a *App) applyUpdate(install func() error) error {
 			prepared.Replace = true
 		}
 		return install()
-	}, func() error { return a.launchWorkspace(prepared, realDocker(), a.replacementWait(c, s)) })
+	}, func() error { return a.launchWorkspace(prepared, s.docker(), a.replacementWait(c, s)) })
 }
 
 func updateWorkspace(state string, prepare, restart func() error) error {
@@ -72,13 +72,13 @@ func updateWorkspace(state string, prepare, restart func() error) error {
 	}
 	resume := state == "running" || state == "restarting"
 	if resume {
-		fmt.Println("Workspace работает. После подготовки обновления он будет перезапущен; активные сеансы агентов завершатся.")
+		fmt.Fprintln(timed(os.Stdout), "Workspace работает. После подготовки обновления он будет перезапущен; активные сеансы агентов завершатся.")
 	}
 	if err := prepare(); err != nil {
 		return err
 	}
 	if !resume {
-		fmt.Println("ADC обновлён. Workspace не запущен; запуск: adc workspace start.")
+		fmt.Fprintln(timed(os.Stdout), "ADC обновлён. Workspace не запущен; запуск: adc workspace start.")
 		return nil
 	}
 	// Replacement owns stop/rename/run and its journal as one recoverable flow.
@@ -117,7 +117,9 @@ func (a *App) update() error {
 		return fmt.Errorf("подготовка Go для обновления ADC: %w", err)
 	}
 	before, versionsErr := a.shared().DeliveryVersions()
-	if err := shared.Run("", "git", "-C", a.Platform, "pull", "--ff-only"); err != nil {
+	pull := exec.Command("git", "-C", a.Platform, "pull", "--ff-only")
+	pull.Stdin, pull.Stdout, pull.Stderr = os.Stdin, timed(os.Stdout), timed(os.Stderr)
+	if err := pull.Run(); err != nil {
 		return err
 	}
 	pattern := ".adc-update-*"
@@ -141,7 +143,7 @@ func (a *App) update() error {
 	env := append(os.Environ(), "ADC_RUNTIME=0", "AI_DEVCONTAINER_HOME="+a.Platform, "ADC_HOME="+a.State, "GOCACHE="+filepath.Join(a.State, "cache/go-build"), "GOMODCACHE="+filepath.Join(a.State, "cache/go-mod"))
 	build := exec.Command(compiler, "build", "-trimpath", "-o", helper, "./bin/adc")
 	build.Dir, build.Env = a.Platform, env
-	build.Stdin, build.Stdout, build.Stderr = os.Stdin, os.Stdout, os.Stderr
+	build.Stdin, build.Stdout, build.Stderr = os.Stdin, timed(os.Stdout), timed(os.Stderr)
 	if err = build.Run(); err != nil {
 		return fmt.Errorf("новый ADC не собран; прежний бинарник сохранён: %w", err)
 	}
@@ -157,7 +159,7 @@ func (a *App) update() error {
 		}
 		if after, err := a.shared().DeliveryVersions(); err == nil {
 			if changes := shared.DiffDeliveryVersions(before, after); len(changes) > 0 {
-				return shared.WriteDeliveryChanges(os.Stdout, "ADC: платформа обновлена", changes, shared.ColorEnabled(os.Stdout), true)
+				return shared.WriteDeliveryChanges(timed(os.Stdout), "ADC: платформа обновлена", changes, shared.ColorEnabled(os.Stdout), true)
 			}
 		}
 	}

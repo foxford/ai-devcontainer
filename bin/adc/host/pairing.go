@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	shared "github.com/foxford/ai-devcontainer/bin/adc/internal"
 )
 
 func dockerPairing(ctx context.Context, container string, started time.Time) (string, error) {
@@ -101,6 +103,13 @@ func printWorkspacePairing(out, terminal io.Writer, port int, pairingURL string)
 		fmt.Fprintln(out, "Не удалось получить pairing URL. Откройте adc workspace logs и найдите pairing.url в последнем событии orca_server_ready.")
 		return
 	}
-	// Keep the URL on its own logical line for copying, without decoration or wrapping.
+	if shared.ColorEnabled(terminal) {
+		pairingURL = terminalPairingLink(pairingURL)
+	}
 	fmt.Fprintf(terminal, "Access link:\n%s\n", pairingURL)
+}
+
+// Only use validated pairing URLs here. OSC 8 embeds the target in a terminal command.
+func terminalPairingLink(target string) string {
+	return "\x1b]8;;" + target + "\x1b\\\x1b[4m" + target + "\x1b[24m\x1b]8;;\x1b\\"
 }

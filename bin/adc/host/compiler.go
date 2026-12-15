@@ -43,7 +43,7 @@ func (a *App) updateCompiler(fetch func(Artifact, string) error) (string, error)
 		return "", fmt.Errorf("установите Go для %s", target)
 	}
 	asset := Artifact{URL: "https://go.dev/dl/" + compilerVersion + "." + target + ext, SHA256: digest}
-	fmt.Println("Компилятор ADC не найден. Восстанавливаю", compilerVersion, "в", root)
+	fmt.Fprintln(timed(os.Stdout), "Компилятор ADC не найден. Восстанавливаю", compilerVersion, "в", root)
 	if err := restoreCompiler(root, asset, fetch); err != nil {
 		return "", err
 	}
@@ -51,7 +51,7 @@ func (a *App) updateCompiler(fetch func(Artifact, string) error) (string, error)
 }
 
 func downloadCompiler(asset Artifact, archive string) error {
-	return downloadWithOptions(&http.Client{Timeout: 15 * time.Minute}, asset, archive, downloadOptions{"Go", os.Stdout, time.Sleep, time.Second})
+	return downloadWithOptions(&http.Client{Timeout: 15 * time.Minute}, asset, archive, downloadOptions{"Go", timed(os.Stdout), time.Sleep, time.Second})
 }
 
 func restoreCompiler(root string, asset Artifact, fetch func(Artifact, string) error) error {
@@ -92,7 +92,7 @@ func publishCompiler(source, dest string) error {
 			os.Remove(dir)
 			return err
 		}
-		fmt.Println("Прежний каталог Go сохранён в", backup)
+		fmt.Fprintln(timed(os.Stdout), "Прежний каталог Go сохранён в", backup)
 	} else if !os.IsNotExist(err) {
 		return err
 	}
