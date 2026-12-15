@@ -20,7 +20,7 @@ func TestDownloadProgressAndCachedArtifact(t *testing.T) {
 			data := strings.Repeat("x", 1<<20)
 			asset := Artifact{URL: "https://release.test/orca", SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(data)))}
 			var out bytes.Buffer
-			options := downloadOptions{&out, func(time.Duration) {}, time.Hour}
+			options := downloadOptions{"Orca", &out, func(time.Duration) {}, time.Hour}
 			calls := 0
 			client := &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
 				calls++
@@ -90,7 +90,7 @@ func TestDownloadRetryPolicyAndAtomicReplacement(t *testing.T) {
 				return &http.Response{StatusCode: 200, ContentLength: int64(len(data)), Body: io.NopCloser(strings.NewReader(data))}, nil
 			})}
 			var out bytes.Buffer
-			err := downloadWithOptions(client, asset, dest, downloadOptions{&out, func(time.Duration) { pauses++ }, time.Hour})
+			err := downloadWithOptions(client, asset, dest, downloadOptions{"Orca", &out, func(time.Duration) { pauses++ }, time.Hour})
 			wantCalls, wantData := 2, data
 			switch kind {
 			case "404", "checksum", "certificate":
@@ -133,7 +133,7 @@ func TestDownloadReportsWhileWaitingForServer(t *testing.T) {
 			return nil, fmt.Errorf("no connection status received")
 		}
 	})}
-	if err := downloadWithOptions(client, asset, filepath.Join(t.TempDir(), "orca"), downloadOptions{out, func(time.Duration) {}, time.Millisecond}); err != nil {
+	if err := downloadWithOptions(client, asset, filepath.Join(t.TempDir(), "orca"), downloadOptions{"Orca", out, func(time.Duration) {}, time.Millisecond}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -144,7 +144,7 @@ func TestDownloadReportsWhileBodyIsStalled(t *testing.T) {
 	client := &http.Client{Transport: testTransport(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, ContentLength: -1, Body: io.NopCloser(waitingDownloadReader{out.reported})}, nil
 	})}
-	if err := downloadWithOptions(client, asset, filepath.Join(t.TempDir(), "orca"), downloadOptions{out, func(time.Duration) {}, time.Millisecond}); err != nil {
+	if err := downloadWithOptions(client, asset, filepath.Join(t.TempDir(), "orca"), downloadOptions{"Orca", out, func(time.Duration) {}, time.Millisecond}); err != nil {
 		t.Fatal(err)
 	}
 }

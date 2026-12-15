@@ -112,22 +112,17 @@ func (a *App) update() error {
 	if status != "" {
 		return fmt.Errorf("платформа содержит локальные изменения; сохраните их перед adc update; файлы не изменены")
 	}
+	compiler, err := a.updateCompiler(downloadCompiler)
+	if err != nil {
+		return fmt.Errorf("подготовка Go для обновления ADC: %w", err)
+	}
 	before, versionsErr := a.shared().DeliveryVersions()
 	if err := shared.Run("", "git", "-C", a.Platform, "pull", "--ff-only"); err != nil {
 		return err
 	}
-	name := "go"
 	pattern := ".adc-update-*"
 	if runtime.GOOS == "windows" {
-		name += ".exe"
 		pattern += ".exe"
-	}
-	compiler := filepath.Join(a.State, "toolchains", "go1.26.1", "go", "bin", name)
-	if _, err := os.Stat(compiler); err != nil {
-		compiler, err = exec.LookPath("go")
-		if err != nil {
-			return fmt.Errorf("компилятор ADC отсутствует: повторите install.sh/install.ps1: %w", err)
-		}
 	}
 	bin := filepath.Join(a.State, "bin")
 	if err := os.MkdirAll(bin, 0700); err != nil {
