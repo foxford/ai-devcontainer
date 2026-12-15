@@ -176,6 +176,7 @@ func (a *App) DockerArgs(c shared.Config) ([]string, error) {
 		args = append(args, "-e", "ADC_INSTALL_AI_TOOLS="+value)
 	}
 	args = append(args, usbArgs...)
+	args = append(args, splitDNSArgs()...)
 	args = append(args, "adc-runtime:local")
 	return args, nil
 }

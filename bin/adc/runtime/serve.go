@@ -39,6 +39,9 @@ func (a *App) Serve() (result error) {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if err := startSplitDNS(ctx, os.Getenv("ADC_SPLIT_DNS")); err != nil {
+		return err
+	}
 	port := os.Getenv("ADC_ORCA_PORT")
 	if port == "" {
 		port = "6768"
