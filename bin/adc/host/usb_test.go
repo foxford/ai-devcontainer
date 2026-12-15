@@ -31,7 +31,8 @@ func TestUSBResolvesSelectedDevicesAndReplug(t *testing.T) {
 	usbSysfsFixture(t, root, "1-1", "2104:0313", "1", "2")
 	usbSysfsFixture(t, root, "2-1", "abcd:ef01", "2", "3")
 	usbSysfsFixture(t, root, "usb1", "1d6b:0002", "1", "1")
-	if err := os.Mkdir(filepath.Join(root, "1-1:1.0"), 0755); err != nil {
+	// An interface lacks idVendor. Use a portable name because Windows forbids colons.
+	if err := os.Mkdir(filepath.Join(root, "usb-interface"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	got, err := resolveUSBDevices([]string{"ABCD:EF01", "2104:0313"}, root)
